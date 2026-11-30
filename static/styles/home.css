@@ -585,14 +585,19 @@
   margin: var(--dl-space-space-halfunit) 0;
   cursor: grab;
 }
-/* Cream, not black, so nobody drags it to their bookmarks instead of Dining Wrapped. */
+/* An outline, so it looks like neither Dining Wrapped pill (black on the page, cream in the GIF)
+   and nobody drags it to their bookmarks instead. */
 .home-get-button {
   display: table; /* its own line, as wide as its text */
   margin: var(--dl-space-space-halfunit) 0;
-  color: #862632;
-  background-color: #fff6e9;
+  color: #fff6e9;
+  border-style: solid;
+  border-width: 3px;
+  border-color: #fff6e9;
+  background-color: transparent;
 }
-.home-get-button:hover { color: #862632; background-color: #ffffff; }
+.home-get-button:hover { color: #862633; border-color: #fff6e9; background-color: #fff6e9; }
+.home-get-button:focus-visible { outline: 3px solid #ffd23f; outline-offset: 3px; }
 .home-demo { display: none; margin: var(--dl-space-space-unit) 0 0; }
 .home-demo img { display: block; width: 100%; height: auto; border-radius: 14px; }
 @media (min-width: 768px) and (hover: hover) and (pointer: fine) {
