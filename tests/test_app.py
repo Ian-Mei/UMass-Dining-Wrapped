@@ -397,6 +397,24 @@ def test_home_shows_laptop_users_what_to_do(client):
     assert 'alt="How it works: drag the Dining Wrapped button to your bookmarks bar' in demo  # true of the still too
 
 
+def test_laptop_steps_have_a_big_log_into_get_button(client):
+    # People watching the home page missed the small inline "GET" link, so step 2 is a button.
+    html = client.get("/").get_data(as_text=True)
+    steps = html[html.index('class="home-steps"'):html.index('class="home-demo"')]
+    step2 = steps.split("<li>")[2]
+    assert 'href="https://get.cbord.com/umass/full/funds_home.php"' in step2
+    assert 'class="home-hero-button1 button home-get-button"' in step2
+    assert 'draggable="false"' in step2  # only Dining Wrapped goes in the bookmarks bar
+    assert 'Open GET <span aria-hidden="true">&#8599;</span>' in step2
+    css = (Path(__file__).parent.parent / "static" / "styles" / "home.css").read_text(encoding="utf8")
+    rule = css[css.index(".home-get-button {"):]
+    rule = rule[:rule.index("}")]
+    # The GIF draws the bookmarklet as a cream pill and the page draws it black, so this one is
+    # an outline: it shouldn't look like the thing to drag.
+    assert "display: table;" in rule
+    assert "background-color: transparent;" in rule and "border-width: 3px;" in rule
+
+
 def test_how_to_gif_is_small_and_only_for_laptops():
     root = Path(__file__).parent.parent / "static" / "styles"
     gif = root / "imgs" / "how-to.gif"
