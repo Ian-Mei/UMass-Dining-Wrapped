@@ -585,6 +585,14 @@
   margin: var(--dl-space-space-halfunit) 0;
   cursor: grab;
 }
+/* Cream, not black, so nobody drags it to their bookmarks instead of Dining Wrapped. */
+.home-get-button {
+  display: table; /* its own line, as wide as its text */
+  margin: var(--dl-space-space-halfunit) 0;
+  color: #862632;
+  background-color: #fff6e9;
+}
+.home-get-button:hover { color: #862632; background-color: #ffffff; }
 .home-demo { display: none; margin: var(--dl-space-space-unit) 0 0; }
 .home-demo img { display: block; width: 100%; height: auto; border-radius: 14px; }
 @media (min-width: 768px) and (hover: hover) and (pointer: fine) {
