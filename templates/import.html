@@ -54,7 +54,7 @@
       const HOME = window.opener || (IN_FRAME ? window.parent : null);
       const RETRY = IN_FRAME ? "run the Shortcut again" : "click the bookmark again";
       const KEEP_OPEN = "Keep the GET tab open until your Wrapped shows up.";
-      const TAB_CLOSED = "You closed the GET tab, so the download stopped. Open GET again and click the Dining Wrapped bookmark, and keep that tab open this time.";
+      const TAB_CLOSED = "The GET tab was closed, so the download stopped. Open GET again and click the Dining Wrapped bookmark, and keep that tab open this time.";
 
       if (IN_FRAME) document.documentElement.classList.add("frame");
       else startLoadingScreen(document.getElementById("tv-screen"), {{ url_for('static', filename='imgs/umass.png')|tojson }});
@@ -121,9 +121,13 @@
 
       // The GET tab does the downloading, so closing it stalls the import. Say so right away
       // instead of waiting out the timeouts. (In the iPhone box, GET closing closes us too.)
-      const watchGetTab = setInterval(() => {
-        if (!HOME || !HOME.closed) return;
+      let watchGetTab;
+      const watchGetTabUntilDone = () => setInterval(() => {
+        if (!HOME.closed) return;
         clearInterval(watchGetTab);
+        // The bookmarklet opens this page by its tab name; drop the name so the retry gets a
+        // fresh tab with the new GET tab as its opener, not this one tied to the closed tab.
+        window.name = "";
         for (const [id, request] of pending) {
           request.wait(null);
           pending.delete(id);
@@ -163,7 +167,11 @@
       };
 
       if (HOME) {
-        run().catch((err) => { statusEl.textContent = err.message; });
+        watchGetTab = watchGetTabUntilDone();
+        run().catch((err) => {
+          clearInterval(watchGetTab);
+          statusEl.textContent = err.message;
+        });
       } else {
         statusEl.innerHTML = 'This page opens from the bookmarklet. <a href="{{ url_for("home") }}" style="color:white">Go back</a>';
       }
