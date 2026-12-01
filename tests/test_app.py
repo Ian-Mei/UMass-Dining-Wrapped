@@ -424,3 +424,22 @@ def test_how_to_gif_is_small_and_only_for_laptops():
     assert ".home-demo { display: none;" in css
     assert re.search(r"@media \(min-width: 768px\) and \(hover: hover\) and \(pointer: fine\) \{\s*\.home-demo \{ display: block;", css)
     assert "max-width: 1120px" not in css  # the hero is 902px wide
+
+
+def test_home_says_to_keep_the_get_tab_open(client):
+    page = client.get("/").get_data(as_text=True)
+    steps = page[page.index('class="home-steps"'):page.index('class="home-demo"')]
+    assert "Keep the GET tab open until your Wrapped shows up." in steps
+
+
+def test_import_page_asks_to_keep_the_get_tab_open(client):
+    page = client.get("/import").get_data(as_text=True)
+    assert "Keep the GET tab open until your Wrapped shows up." in page
+
+
+def test_import_page_stops_when_the_get_tab_is_closed(client):
+    page = client.get("/import").get_data(as_text=True)
+    # Cross-origin, but a window can still see whether the tab that opened it was closed.
+    assert "HOME.closed" in page
+    assert ("You closed the GET tab, so the download stopped. Open GET again and click the "
+            "Dining Wrapped bookmark, and keep that tab open this time.") in page

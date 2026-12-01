@@ -12,9 +12,11 @@
         left: 0;
         right: 0;
         bottom: 2rem;
+        padding: 0 1rem;
         text-align: center;
         color: white;
         font: 20px "comic sans ms", sans-serif;
+        white-space: pre-line;
       }
       /* In the iPhone Shortcut's box on the GET page. */
       #boxtitle { display: none; }
@@ -51,6 +53,8 @@
       const IN_FRAME = !window.opener && window.parent !== window;
       const HOME = window.opener || (IN_FRAME ? window.parent : null);
       const RETRY = IN_FRAME ? "run the Shortcut again" : "click the bookmark again";
+      const KEEP_OPEN = "Keep the GET tab open until your Wrapped shows up.";
+      const TAB_CLOSED = "You closed the GET tab, so the download stopped. Open GET again and click the Dining Wrapped bookmark, and keep that tab open this time.";
 
       if (IN_FRAME) document.documentElement.classList.add("frame");
       else startLoadingScreen(document.getElementById("tv-screen"), {{ url_for('static', filename='imgs/umass.png')|tojson }});
@@ -59,7 +63,7 @@
       let furthest = 0;
       const showProgress = (done, total) => {
         if (!IN_FRAME) {
-          statusEl.textContent = `Downloading your history from GET (${done}/${total})`;
+          statusEl.textContent = `Downloading your history from GET (${done}/${total})\n${KEEP_OPEN}`;
           return;
         }
         statusEl.textContent = `${done} of ${total}. Keep this page open.`;
@@ -100,6 +104,7 @@
             reject(new Error(message));
           }, ms);
         };
+        if (HOME.closed) return reject(new Error(TAB_CLOSED));
         pending.set(id, { resolve, reject, wait });
         wait(ACK_TIMEOUT_MS, IN_FRAME
           ? "The GET page isn't answering. Run the Shortcut again."
@@ -113,6 +118,18 @@
         if (!res.ok) throw new Error(body.error);
         return body.full;
       };
+
+      // The GET tab does the downloading, so closing it stalls the import. Say so right away
+      // instead of waiting out the timeouts. (In the iPhone box, GET closing closes us too.)
+      const watchGetTab = setInterval(() => {
+        if (!HOME || !HOME.closed) return;
+        clearInterval(watchGetTab);
+        for (const [id, request] of pending) {
+          request.wait(null);
+          pending.delete(id);
+          request.reject(new Error(TAB_CLOSED));
+        }
+      }, 500);
 
       const run = async () => {
         const queue = HistoryWindows.initial(new Date());
@@ -129,6 +146,8 @@
           await sleep(DELAY_MS);
         }
 
+        // Everything is downloaded; GET can close now.
+        clearInterval(watchGetTab);
         statusEl.textContent = "Crunching the numbers…";
         if (IN_FRAME) {
           document.getElementById("fill").style.width = "100%";
