@@ -442,7 +442,12 @@ def test_import_page_stops_when_the_get_tab_is_closed(client):
     # Cross-origin, but a window can still see whether the tab that opened it was closed.
     assert "HOME.closed" in page
     # Neutral wording: a phone can drop a background tab without the user closing it.
-    assert ("The GET tab was closed, so the download stopped. Open GET again and click the "
-            "Dining Wrapped bookmark, and keep that tab open this time.") in page
+    assert ("The GET tab closed, so the download stopped. Open GET again, click the "
+            "Dining Wrapped bookmark, and keep GET open until your Wrapped shows up.") in page
     # The bookmarklet reopens this page by name, so the retry would land in this stuck tab.
-    assert 'window.name = "";' in page
+    # Both places that notice the closed tab go through getTabClosed(), which drops the name.
+    assert page.count("getTabClosed()") == 2
+    helper = page[page.index("const getTabClosed"):]
+    assert 'window.name = "";' in helper[:helper.index("};")]
+    # The iPhone box lives inside GET and closes with it; nothing to watch there.
+    assert "if (!IN_FRAME) watchGetTab = watchGetTabUntilDone();" in page

@@ -54,7 +54,16 @@
       const HOME = window.opener || (IN_FRAME ? window.parent : null);
       const RETRY = IN_FRAME ? "run the Shortcut again" : "click the bookmark again";
       const KEEP_OPEN = "Keep the GET tab open until your Wrapped shows up.";
-      const TAB_CLOSED = "The GET tab was closed, so the download stopped. Open GET again and click the Dining Wrapped bookmark, and keep that tab open this time.";
+      const TAB_CLOSED = "The GET tab closed, so the download stopped. Open GET again, click the Dining Wrapped bookmark, and keep GET open until your Wrapped shows up.";
+      // The GET tab does the downloading, so if it's gone, stop. Returns the error to show, or
+      // null. The iPhone box lives inside GET and closes with it, so there's nothing to check.
+      const getTabClosed = () => {
+        if (IN_FRAME || !HOME.closed) return null;
+        // The bookmarklet opens this page by its tab name; drop the name so the retry gets a
+        // fresh tab with the new GET tab as its opener, not this one tied to the closed tab.
+        window.name = "";
+        return new Error(TAB_CLOSED);
+      };
 
       if (IN_FRAME) document.documentElement.classList.add("frame");
       else startLoadingScreen(document.getElementById("tv-screen"), {{ url_for('static', filename='imgs/umass.png')|tojson }});
@@ -104,7 +113,8 @@
             reject(new Error(message));
           }, ms);
         };
-        if (HOME.closed) return reject(new Error(TAB_CLOSED));
+        const closed = getTabClosed();
+        if (closed) return reject(closed);
         pending.set(id, { resolve, reject, wait });
         wait(ACK_TIMEOUT_MS, IN_FRAME
           ? "The GET page isn't answering. Run the Shortcut again."
@@ -119,19 +129,16 @@
         return body.full;
       };
 
-      // The GET tab does the downloading, so closing it stalls the import. Say so right away
-      // instead of waiting out the timeouts. (In the iPhone box, GET closing closes us too.)
+      // Closing GET mid-download would otherwise sit until the timeouts. Say so right away.
       let watchGetTab;
       const watchGetTabUntilDone = () => setInterval(() => {
-        if (!HOME.closed) return;
+        const closed = getTabClosed();
+        if (!closed) return;
         clearInterval(watchGetTab);
-        // The bookmarklet opens this page by its tab name; drop the name so the retry gets a
-        // fresh tab with the new GET tab as its opener, not this one tied to the closed tab.
-        window.name = "";
         for (const [id, request] of pending) {
           request.wait(null);
           pending.delete(id);
-          request.reject(new Error(TAB_CLOSED));
+          request.reject(closed);
         }
       }, 500);
 
@@ -167,7 +174,7 @@
       };
 
       if (HOME) {
-        watchGetTab = watchGetTabUntilDone();
+        if (!IN_FRAME) watchGetTab = watchGetTabUntilDone();
         run().catch((err) => {
           clearInterval(watchGetTab);
           statusEl.textContent = err.message;
