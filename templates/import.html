@@ -12,9 +12,11 @@
         left: 0;
         right: 0;
         bottom: 2rem;
+        padding: 0 1rem;
         text-align: center;
         color: white;
         font: 20px "comic sans ms", sans-serif;
+        white-space: pre-line;
       }
       /* In the iPhone Shortcut's box on the GET page. */
       #boxtitle { display: none; }
@@ -51,6 +53,17 @@
       const IN_FRAME = !window.opener && window.parent !== window;
       const HOME = window.opener || (IN_FRAME ? window.parent : null);
       const RETRY = IN_FRAME ? "run the Shortcut again" : "click the bookmark again";
+      const KEEP_OPEN = "Keep the GET tab open until your Wrapped shows up.";
+      const TAB_CLOSED = "The GET tab closed, so the download stopped. Open GET again, click the Dining Wrapped bookmark, and keep GET open until your Wrapped shows up.";
+      // The GET tab does the downloading, so if it's gone, stop. Returns the error to show, or
+      // null. The iPhone box lives inside GET and closes with it, so there's nothing to check.
+      const getTabClosed = () => {
+        if (IN_FRAME || !HOME.closed) return null;
+        // The bookmarklet opens this page by its tab name; drop the name so the retry gets a
+        // fresh tab with the new GET tab as its opener, not this one tied to the closed tab.
+        window.name = "";
+        return new Error(TAB_CLOSED);
+      };
 
       if (IN_FRAME) document.documentElement.classList.add("frame");
       else startLoadingScreen(document.getElementById("tv-screen"), {{ url_for('static', filename='imgs/umass.png')|tojson }});
@@ -59,7 +72,7 @@
       let furthest = 0;
       const showProgress = (done, total) => {
         if (!IN_FRAME) {
-          statusEl.textContent = `Downloading your history from GET (${done}/${total})`;
+          statusEl.textContent = `Downloading your history from GET (${done}/${total})\n${KEEP_OPEN}`;
           return;
         }
         statusEl.textContent = `${done} of ${total}. Keep this page open.`;
@@ -100,6 +113,8 @@
             reject(new Error(message));
           }, ms);
         };
+        const closed = getTabClosed();
+        if (closed) return reject(closed);
         pending.set(id, { resolve, reject, wait });
         wait(ACK_TIMEOUT_MS, IN_FRAME
           ? "The GET page isn't answering. Run the Shortcut again."
@@ -113,6 +128,19 @@
         if (!res.ok) throw new Error(body.error);
         return body.full;
       };
+
+      // Closing GET mid-download would otherwise sit until the timeouts. Say so right away.
+      let watchGetTab;
+      const watchGetTabUntilDone = () => setInterval(() => {
+        const closed = getTabClosed();
+        if (!closed) return;
+        clearInterval(watchGetTab);
+        for (const [id, request] of pending) {
+          request.wait(null);
+          pending.delete(id);
+          request.reject(closed);
+        }
+      }, 500);
 
       const run = async () => {
         const queue = HistoryWindows.initial(new Date());
@@ -129,6 +157,8 @@
           await sleep(DELAY_MS);
         }
 
+        // Everything is downloaded; GET can close now.
+        clearInterval(watchGetTab);
         statusEl.textContent = "Crunching the numbers…";
         if (IN_FRAME) {
           document.getElementById("fill").style.width = "100%";
@@ -144,7 +174,11 @@
       };
 
       if (HOME) {
-        run().catch((err) => { statusEl.textContent = err.message; });
+        if (!IN_FRAME) watchGetTab = watchGetTabUntilDone();
+        run().catch((err) => {
+          clearInterval(watchGetTab);
+          statusEl.textContent = err.message;
+        });
       } else {
         statusEl.innerHTML = 'This page opens from the bookmarklet. <a href="{{ url_for("home") }}" style="color:white">Go back</a>';
       }
